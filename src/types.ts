@@ -364,3 +364,18 @@ export interface Decision {
   backend: string | null;
   usage: { inputTokens: number; outputTokens: number };
 }
+
+/** What a script run in the install's sandbox did (Experts 1.2). */
+export interface CodeRun {
+  /** It ended by itself with exit code 0. */
+  ok: boolean;
+  /** Null when it was stopped. */
+  exitCode: number | null;
+  /** What it printed, 64 KB of each at most. Untrusted. */
+  stdout: string;
+  stderr: string;
+  /** Some of what it printed was cut. */
+  truncated: boolean;
+  timedOut: boolean;
+  ms: number;
+}
