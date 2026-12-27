@@ -172,6 +172,20 @@ decision.answers.kind.probability; // 0.94, the pick's own probability
 
 Set thresholds on `probability`, never on `confidence`: the model's confidence measures how spread its answer is, not how likely its pick is. A `noul` question answers a yes as one probability (`answers.x.noul`); measure where to cut it on your own cases, since small models seldom reach 0.5. Put the case alone in the state and facts about it in the options' descriptions. Server client only: the install refuses a browser session.
 
+## Running code
+
+Experts 1.2 can run a script for you in a sealed container on the install (Agentic Experts). It has no network, it is removed when the call ends, and nothing is kept. Checking an uploaded workbook, for example:
+
+```ts
+const run = await experts.runCode("python", CHECKER, {
+  files: { "tracker.xlsx": upload, "checks.json": JSON.stringify(checks) },
+  timeoutSeconds: 20,
+});
+if (run.ok) console.log(JSON.parse(run.stdout));
+```
+
+The script finds its files under `in/` and answers by printing. Python has pandas, openpyxl, python-docx, python-pptx and more. A script that fails or runs out of time is a result (`run.ok` is false), not an error. An admin must first name your key's account in the Toolbox policy (`code_run_people`); until then the call throws an `ExpertsPermissionError`. Treat what a script prints as untrusted: it can carry anything that was in the files. Server client only.
+
 ## Errors
 
 ```ts

@@ -436,3 +436,62 @@ describe("decide (Experts 1.2)", () => {
     expect(calls).toHaveLength(2);
   });
 });
+
+describe("runCode (Experts 1.2)", () => {
+  const RAN = {
+    exitCode: 0, stdout: "[]\n", stderr: "", stdoutTruncated: false, stderrTruncated: false,
+    timedOut: false, ms: 412, runtime: "runsc",
+  };
+
+  it("sends the script and its files, and reads what it printed", async () => {
+    const { sdk, calls } = client([{ json: RAN }]);
+    const run = await sdk.runCode("python", "print([])", {
+      files: { "tracker.xlsx": new Uint8Array([80, 75, 255]), "checks.json": "[\"é\"]" },
+      timeoutSeconds: 20,
+      memoryMb: 512,
+    });
+    expect(calls.map((c) => `${c.method} ${new URL(c.url).pathname}`)).toEqual(["POST /api/v1/toolbox/code-runs"]);
+    expect(calls[0]?.body).toEqual({
+      language: "python",
+      code: "print([])",
+      files: [
+        { path: "tracker.xlsx", content_b64: Buffer.from([80, 75, 255]).toString("base64") },
+        { path: "checks.json", content_b64: Buffer.from("[\"é\"]", "utf8").toString("base64") },
+      ],
+      timeout_s: 20,
+      memory_mb: 512,
+    });
+    expect(run).toEqual({ ok: true, exitCode: 0, stdout: "[]\n", stderr: "", truncated: false, timedOut: false, ms: 412 });
+  });
+
+  it("leaves the limits to the install when none are asked", async () => {
+    const { sdk, calls } = client([{ json: RAN }]);
+    await sdk.runCode("node", "1");
+    expect(calls[0]?.body).toEqual({ language: "node", code: "1" });
+  });
+
+  it("answers with a script that failed or was stopped, and never calls it ok", async () => {
+    const { sdk } = client([
+      { json: { ...RAN, exitCode: 1, stderr: "Traceback", stdoutTruncated: true } },
+      { json: { ...RAN, exitCode: null, timedOut: true } },
+      { json: {} },
+    ]);
+    expect(await sdk.runCode("python", "x")).toMatchObject({ ok: false, exitCode: 1, stderr: "Traceback", truncated: true });
+    expect(await sdk.runCode("python", "x")).toMatchObject({ ok: false, exitCode: null, timedOut: true });
+    expect(await sdk.runCode("python", "x")).toMatchObject({ ok: false, exitCode: null, stdout: "" });
+  });
+
+  it("is refused in words until an admin names the account, and waits for a busy sandbox", async () => {
+    const refused = client([{ status: 403, json: { detail: { error: "not_allowed", message: "An admin has not let this account run code here" } } }]);
+    const error = await refused.sdk.runCode("python", "x").catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ExpertsPermissionError);
+    expect((error as Error).message).toContain("An admin has not let this account run code here");
+    const { impl, calls } = stubFetch([
+      { status: 429, json: { detail: { error: "busy", message: "try again in a moment" } } },
+      { json: RAN },
+    ]);
+    const sdk = new ExpertsClient({ apiKey: "sk-test", baseUrl: "https://install.example", fetch: impl, maxRetries: 2 });
+    expect((await sdk.runCode("python", "x")).ok).toBe(true);
+    expect(calls).toHaveLength(2);
+  });
+});

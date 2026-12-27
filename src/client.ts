@@ -8,12 +8,13 @@
  */
 
 import { Transport, type TransportOptions } from "./http.js";
+import { runCode, type RunCodeOptions } from "./resources/code.js";
 import { Conversations } from "./resources/conversations.js";
 import { decide, type DecideOptions, type DecisionQuestion } from "./resources/decisions.js";
 import { Experts } from "./resources/experts.js";
 import { Knowledge } from "./resources/knowledge.js";
 import { Sessions } from "./resources/sessions.js";
-import type { Decision } from "./types.js";
+import type { CodeRun, Decision } from "./types.js";
 
 export interface ExpertsClientOptions extends Omit<TransportOptions, "token"> {
   /** Your `sk-` key. Server-side only. */
@@ -62,5 +63,15 @@ export class ExpertsClient {
     options: DecideOptions = {},
   ): Promise<Decision> {
     return decide(this.transport, state, questions, options);
+  }
+
+  /**
+   * Run a script in the install's sandbox (Experts 1.2): sealed, no network,
+   * nothing kept. It reads your `files` at `in/<name>` and answers by
+   * printing: `run.ok`, `run.stdout`. A script that fails is a result, not an
+   * error. An admin names your key's account first. See `resources/code`.
+   */
+  runCode(language: "python" | "node", code: string, options: RunCodeOptions = {}): Promise<CodeRun> {
+    return runCode(this.transport, language, code, options);
   }
 }
